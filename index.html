@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+<title>Property Markup</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<link rel="stylesheet" href="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.css" />
+<style>
+  :root{
+    --ink:#0f1512; --bar:#141c18; --bar-2:#1d2823; --line:#31403a;
+    --muted:#9fb0a8; --white:#fff; --accent:#39c0a3;
+    --lighting:#f2a71b; --lawn:#3fae3a; --project:#2f7fe0; --hoa:#e0503a; --note:#a45cd6;
+    --shadow:0 2px 8px rgba(0,0,0,.28);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{
+    font-family:ui-sans-serif,-apple-system,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    color:var(--ink); background:var(--bar); overflow:hidden;
+  }
+  #app{position:fixed; inset:0; display:flex; flex-direction:column}
+
+  .topbar{
+    display:flex; align-items:center; gap:14px; flex-wrap:wrap;
+    padding:10px 14px; background:var(--bar); color:var(--white);
+    border-bottom:1px solid var(--line); z-index:1000;
+  }
+  .logo{display:flex; align-items:center; gap:9px; font-weight:700; letter-spacing:.2px; font-size:15px}
+  .logo .mk{width:13px;height:13px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px rgba(57,192,163,.25)}
+  .logo small{display:block;font-weight:500;font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+
+  form.search{display:flex; align-items:center; gap:0; flex:1 1 320px; max-width:520px}
+  .search input{
+    flex:1; min-width:0; padding:9px 13px; font-size:14px; color:var(--white);
+    background:var(--bar-2); border:1px solid var(--line); border-right:none;
+    border-radius:9px 0 0 9px; outline:none;
+  }
+  .search input::placeholder{color:#7f918a}
+  .search input:focus{border-color:var(--accent)}
+  .search button{
+    padding:9px 15px; font-size:13.5px; font-weight:600; color:#08130f;
+    background:var(--accent); border:1px solid var(--accent); border-radius:0 9px 9px 0; cursor:pointer;
+  }
+  .search button:hover{filter:brightness(1.06)}
+
+  .cats{display:flex; align-items:center; gap:7px; flex-wrap:wrap}
+  .catlabel,.tlabel{font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-right:1px}
+  .cat{
+    display:inline-flex; align-items:center; gap:6px; cursor:pointer; user-select:none;
+    padding:6px 10px 6px 8px; border-radius:999px; font-size:12.5px; font-weight:600;
+    color:var(--white); background:var(--bar-2); border:1px solid var(--line);
+  }
+  .cat .sw{width:13px;height:13px;border-radius:50%}
+  .cat[aria-pressed="true"]{color:#08130f; background:var(--white); border-color:var(--white)}
+  .cat:focus-visible,.tool:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+  .rightgrp{display:flex; align-items:center; gap:14px; margin-left:auto}
+  .fade{display:flex; align-items:center; gap:8px; color:var(--muted); font-size:12px}
+  .fade input[type=range]{width:100px; accent-color:var(--accent)}
+  .tbtn{
+    padding:8px 12px; font-size:12.5px; font-weight:600; color:var(--white);
+    background:var(--bar-2); border:1px solid var(--line); border-radius:8px; cursor:pointer;
+  }
+  .tbtn:hover{border-color:var(--accent)}
+
+  .toolstrip{
+    display:flex; align-items:center; gap:7px; flex-wrap:wrap;
+    padding:8px 14px; background:var(--bar-2); color:var(--white);
+    border-bottom:1px solid var(--line); z-index:999;
+  }
+  .tool{
+    display:inline-flex; align-items:center; gap:6px; cursor:pointer;
+    padding:7px 11px; font-size:12.5px; font-weight:600; color:var(--white);
+    background:var(--bar); border:1px solid var(--line); border-radius:8px;
+  }
+  .tool .g{font-size:13px; line-height:1; opacity:.9}
+  .tool:hover{border-color:var(--accent)}
+  .tool.on{background:var(--accent); color:#08130f; border-color:var(--accent)}
+  .tool.danger.on{background:var(--hoa); color:#fff; border-color:var(--hoa)}
+  .divider{width:1px; height:22px; background:var(--line); margin:0 5px}
+
+  .stage{position:relative; flex:1 1 auto}
+  #map{position:absolute; inset:0; background:#0b0f0d}
+  #map .leaflet-tile-pane{filter:grayscale(var(--gs,.7)) contrast(1.05) brightness(1.02)}
+
+  .legend{
+    position:absolute; left:12px; bottom:14px; z-index:800;
+    background:rgba(20,28,24,.92); color:var(--white); border:1px solid var(--line);
+    border-radius:10px; padding:10px 12px; box-shadow:var(--shadow); font-size:12px;
+  }
+  .legend h4{margin:0 0 7px; font-size:10.5px; text-transform:uppercase; letter-spacing:.1em; color:var(--muted); font-weight:600}
+  .legend .row{display:flex; align-items:center; gap:8px; padding:2px 0}
+  .legend .sw{width:11px;height:11px;border-radius:50%}
+
+  .help{
+    position:absolute; right:12px; bottom:14px; z-index:800; max-width:300px;
+    background:rgba(20,28,24,.92); color:var(--muted); border:1px solid var(--line);
+    border-radius:10px; padding:10px 12px; box-shadow:var(--shadow); font-size:11.5px; line-height:1.5;
+  }
+  .help b{color:var(--white)}
+
+  .toast{
+    position:absolute; left:50%; top:14px; transform:translateX(-50%); z-index:1200;
+    background:#e0503a; color:#fff; padding:8px 14px; border-radius:8px; font-size:13px;
+    box-shadow:var(--shadow); opacity:0; transition:opacity .2s; pointer-events:none;
+  }
+  .toast.show{opacity:1}
+
+  .leaflet-tooltip.cat-label{
+    background:rgba(255,255,255,.9); border:none; color:#111; font-weight:700; font-size:11px;
+    box-shadow:0 1px 3px rgba(0,0,0,.3); padding:2px 6px;
+  }
+  .leaflet-tooltip.cat-label:before{display:none}
+  textarea.pm-textarea{color:#111 !important; font-weight:700 !important;
+    text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff;}
+
+  @media print{
+    .topbar,.toolstrip,.legend,.help,.leaflet-control-container{display:none !important}
+    #app{position:static}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="topbar">
+    <div class="logo"><span class="mk"></span><span>Property Markup<small>annotate any address</small></span></div>
+    <form class="search" id="search">
+      <input id="addr" type="text" autocomplete="off" placeholder="Enter a property address…" />
+      <button type="submit">Locate</button>
+    </form>
+    <div class="cats" id="cats">
+      <span class="catlabel">Color</span>
+      <button type="button" class="cat" data-cat="lighting"><span class="sw" style="background:var(--lighting)"></span>Lighting</button>
+      <button type="button" class="cat" data-cat="lawn"><span class="sw" style="background:var(--lawn)"></span>Lawn</button>
+      <button type="button" class="cat" data-cat="project"><span class="sw" style="background:var(--project)"></span>Project</button>
+      <button type="button" class="cat" data-cat="hoa"><span class="sw" style="background:var(--hoa)"></span>HOA</button>
+      <button type="button" class="cat" data-cat="note"><span class="sw" style="background:var(--note)"></span>Note</button>
+    </div>
+    <div class="rightgrp">
+      <label class="fade">Fade<input id="gs" type="range" min="0" max="100" value="70" /></label>
+      <button class="tbtn" id="print">Save / Print</button>
+    </div>
+  </div>
+
+  <div class="toolstrip">
+    <span class="tlabel">Draw</span>
+    <button class="tool" data-draw="Circle"><span class="g">●</span>Balloon</button>
+    <button class="tool" data-draw="Rectangle"><span class="g">▭</span>Box</button>
+    <button class="tool" data-draw="Polygon"><span class="g">⬠</span>Area</button>
+    <button class="tool" data-draw="Line"><span class="g">╱</span>Line</button>
+    <button class="tool" data-draw="Arrow"><span class="g">↗</span>Arrow</button>
+    <button class="tool" data-draw="Marker"><span class="g">⌖</span>Pin</button>
+    <button class="tool" data-draw="Text"><span class="g">T</span>Text</button>
+    <span class="divider"></span>
+    <span class="tlabel">Arrange</span>
+    <button class="tool" data-mode="drag"><span class="g">✥</span>Move</button>
+    <button class="tool" data-mode="edit"><span class="g">⤢</span>Select &amp; Resize</button>
+    <button class="tool" data-mode="rotate"><span class="g">⟳</span>Rotate</button>
+    <button class="tool danger" data-mode="removal"><span class="g">✕</span>Delete</button>
+    <span class="divider"></span>
+    <button class="tool" id="done"><span class="g">✓</span>Done</button>
+  </div>
+
+  <div class="stage">
+    <div id="map"></div>
+    <div class="legend" id="legend"><h4>Categories</h4></div>
+    <div class="help">
+      <b>Draw:</b> click a tool (Balloon = circle), then click the map to place it.
+      <b>Select &amp; Resize:</b> click that tool, then click a shape, drag its handles to resize.
+      <b>Move</b> drags whole shapes; <b>Delete</b> then click a shape to remove it. <b>Done</b> exits any tool.
+    </div>
+    <div class="toast" id="toast"></div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.js"></script>
+<script src="https://unpkg.com/leaflet-polylinedecorator@1.6.0/dist/leaflet.polylineDecorator.js"></script>
+<script>
+(function(){
+  var CATS={
+    lighting:{label:'Lighting',color:'#f2a71b'},
+    lawn:{label:'Lawn',color:'#3fae3a'},
+    project:{label:'Project',color:'#2f7fe0'},
+    hoa:{label:'HOA',color:'#e0503a'},
+    note:{label:'Note',color:'#a45cd6'}
+  };
+  var active='lighting';
+
+  var map=L.map('map',{zoomControl:true, minZoom:3, maxZoom:21, zoomSnap:0.25})
+          .setView([39.5,-98.35],4);
+  L.tileLayer(
+    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    {maxZoom:21, maxNativeZoom:19, attribution:'Imagery © Esri, Maxar, Earthstar Geographics'}
+  ).addTo(map);
+
+  map.pm.setGlobalOptions({snappable:false});
+  function styleFor(cat){ return {color:cat.color, fillColor:cat.color, fillOpacity:0.32, weight:3}; }
+  function applyGlobal(){ try{ map.pm.setGlobalOptions({snappable:false, pathOptions:styleFor(CATS[active])}); }catch(e){} }
+  applyGlobal();
+
+  var pendingArrow=false;
+  function addArrow(line, color){
+    var dec=L.polylineDecorator(line,{patterns:[{
+      offset:'100%', repeat:0,
+      symbol:L.Symbol.arrowHead({pixelSize:14, polygon:true,
+        pathOptions:{stroke:false, color:color, fillColor:color, fillOpacity:1}})
+    }]}).addTo(map);
+    line._arrow=dec;
+    function refresh(){ try{ dec.setPaths(line.getLatLngs()); }catch(e){} }
+    line.on('pm:edit pm:markerdrag pm:drag pm:dragend pm:markerdragend', refresh);
+    line.on('pm:remove', function(){ if(dec){ map.removeLayer(dec); } });
+  }
+
+  map.on('pm:create', function(e){
+    var cat=CATS[active], layer=e.layer;
+    if(layer.setStyle){ layer.setStyle(styleFor(cat)); }
+    layer._cat=active;
+    if(e.shape==='Line' && pendingArrow){
+      addArrow(layer, cat.color);
+    } else if(e.shape!=='Text' && e.shape!=='Line' && layer.bindTooltip){
+      layer.bindTooltip(cat.label,{permanent:true,direction:'center',className:'cat-label',opacity:1});
+    }
+  });
+
+  // ---- Tool + mode manager ----
+  function clearActive(){ document.querySelectorAll('.tool').forEach(function(b){ b.classList.remove('on'); }); }
+  function disableAll(){
+    try{map.pm.disableDraw();}catch(e){}
+    try{map.pm.disableGlobalEditMode();}catch(e){}
+    try{map.pm.disableGlobalDragMode();}catch(e){}
+    try{map.pm.disableGlobalRemovalMode();}catch(e){}
+    try{map.pm.disableGlobalRotateMode();}catch(e){}
+  }
+  document.querySelectorAll('[data-draw]').forEach(function(b){
+    b.addEventListener('click', function(){
+      disableAll(); clearActive(); b.classList.add('on'); applyGlobal();
+      var shape=b.dataset.draw;
+      pendingArrow=(shape==='Arrow');
+      map.pm.enableDraw(pendingArrow ? 'Line' : shape);
+    });
+  });
+  document.querySelectorAll('[data-mode]').forEach(function(b){
+    b.addEventListener('click', function(){
+      disableAll(); clearActive(); b.classList.add('on');
+      var m=b.dataset.mode;
+      if(m==='drag') map.pm.enableGlobalDragMode();
+      else if(m==='edit') map.pm.enableGlobalEditMode();
+      else if(m==='rotate') map.pm.enableGlobalRotateMode();
+      else if(m==='removal') map.pm.enableGlobalRemovalMode();
+    });
+  });
+  document.getElementById('done').addEventListener('click', function(){ disableAll(); clearActive(); });
+
+  // ---- Category chips ----
+  var chips=document.querySelectorAll('.cat');
+  function setCat(c){
+    active=c;
+    chips.forEach(function(b){ b.setAttribute('aria-pressed', b.dataset.cat===c ? 'true':'false'); });
+    applyGlobal();
+    var drawing=document.querySelector('[data-draw].on');
+    if(drawing){ map.pm.disableDraw(); map.pm.enableDraw(drawing.dataset.draw); }
+  }
+  chips.forEach(function(b){ b.addEventListener('click',function(){ setCat(b.dataset.cat); }); });
+  setCat('lighting');
+
+  // ---- Legend ----
+  var lg=document.getElementById('legend');
+  Object.keys(CATS).forEach(function(k){
+    var r=document.createElement('div'); r.className='row';
+    r.innerHTML='<span class="sw" style="background:'+CATS[k].color+'"></span>'+CATS[k].label;
+    lg.appendChild(r);
+  });
+
+  // ---- Fade ----
+  var gs=document.getElementById('gs'), mapEl=document.getElementById('map');
+  function setGs(){ mapEl.style.setProperty('--gs', (gs.value/100).toFixed(2)); }
+  gs.addEventListener('input',setGs); setGs();
+
+  // ---- Toast ----
+  var toastEl=document.getElementById('toast'), tmr;
+  function toast(msg){ toastEl.textContent=msg; toastEl.classList.add('show');
+    clearTimeout(tmr); tmr=setTimeout(function(){toastEl.classList.remove('show');},2600); }
+
+  // ---- Geocode (Esri, free, no key) ----
+  var pin=null;
+  function locate(q){
+    if(!q.trim()) return;
+    var url='https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates'
+      +'?f=json&maxLocations=1&outFields=Match_addr&singleLine='+encodeURIComponent(q);
+    fetch(url).then(function(r){return r.json();}).then(function(d){
+      if(!d.candidates||!d.candidates.length){ toast('Address not found — try adding city & state'); return; }
+      var c=d.candidates[0], ll=[c.location.y,c.location.x];
+      map.setView(ll,20);
+      if(pin) map.removeLayer(pin);
+      pin=L.circleMarker(ll,{radius:6,color:'#39c0a3',weight:3,fillColor:'#39c0a3',fillOpacity:.4})
+           .addTo(map).bindTooltip(c.address||q,{direction:'top',offset:[0,-6]});
+    }).catch(function(){ toast('Lookup failed — check your connection'); });
+  }
+  document.getElementById('search').addEventListener('submit',function(e){
+    e.preventDefault(); locate(document.getElementById('addr').value);
+  });
+
+  document.getElementById('print').addEventListener('click',function(){ window.print(); });
+
+  var home='9509 Prince William, Austin, TX 78730';
+  document.getElementById('addr').value=home;
+  locate(home);
+})();
+</script>
+</body>
+</html>
