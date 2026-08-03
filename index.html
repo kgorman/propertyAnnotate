@@ -110,8 +110,10 @@
   .leaflet-tooltip.cat-label{
     background:rgba(255,255,255,.9); border:none; color:#111; font-weight:700; font-size:11px;
     box-shadow:0 1px 3px rgba(0,0,0,.3); padding:2px 6px;
+    cursor:text; min-width:14px; pointer-events:auto; white-space:nowrap;
   }
   .leaflet-tooltip.cat-label:before{display:none}
+  .leaflet-tooltip.cat-label:focus{outline:2px solid var(--accent); outline-offset:1px}
   textarea.pm-textarea{color:#111 !important; font-weight:700 !important;
     text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff;}
 
@@ -213,14 +215,36 @@
     line.on('pm:remove', function(){ if(dec){ map.removeLayer(dec); } });
   }
 
+  function focusEdit(node){
+    node.focus();
+    var r=document.createRange(); r.selectNodeContents(node);
+    var s=getSelection(); s.removeAllRanges(); s.addRange(r);
+  }
+  function labelFor(layer, cat){
+    layer.bindTooltip(cat.label,{permanent:true,interactive:true,direction:'center',className:'cat-label',opacity:1});
+    layer.openTooltip();
+    setTimeout(function(){
+      var tip=layer.getTooltip(); if(!tip) return;
+      var node=tip.getElement(); if(!node) return;
+      node.contentEditable='true'; node.spellcheck=false;
+      L.DomEvent.disableClickPropagation(node);
+      L.DomEvent.disableScrollPropagation(node);
+      node.addEventListener('dblclick', function(ev){ ev.stopPropagation(); focusEdit(node); });
+      node.addEventListener('keydown', function(ev){
+        ev.stopPropagation();
+        if(ev.key==='Enter'){ ev.preventDefault(); node.blur(); }
+      });
+    },0);
+  }
+
   map.on('pm:create', function(e){
     var cat=CATS[active], layer=e.layer;
     if(layer.setStyle){ layer.setStyle(styleFor(cat)); }
     layer._cat=active;
     if(e.shape==='Line' && pendingArrow){
       addArrow(layer, cat.color);
-    } else if(e.shape!=='Text' && e.shape!=='Line' && layer.bindTooltip){
-      layer.bindTooltip(cat.label,{permanent:true,direction:'center',className:'cat-label',opacity:1});
+    } else if(e.shape!=='Text' && e.shape!=='Line'){
+      labelFor(layer, cat);
     }
   });
 
